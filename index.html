@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro y Login - Supabase</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            gap: 30px;
+            max-width: 900px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+
+        .form-card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            flex: 1;
+            min-width: 280px;
+        }
+
+        h2 {
+            color: #333;
+            margin-bottom: 25px;
+            font-size: 28px;
+            text-align: center;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .user-info {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .logout-btn {
+            background: #dc3545;
+            margin-top: 20px;
+        }
+
+        .logout-btn:hover {
+            background: #c82333;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="app">
+        <!-- Registro -->
+        <div class="form-card" id="registroCard">
+            <h2>📝 Registro</h2>
+            <form id="registroForm">
+                <div class="input-group">
+                    <label>👤 Nombre de usuario</label>
+                    <input type="text" id="regNombre" required placeholder="Ej: juan123">
+                </div>
+                <div class="input-group">
+                    <label>🔒 Contraseña</label>
+                    <input type="password" id="regPassword" required placeholder="Mínimo 6 caracteres">
+                </div>
+                <button type="submit">Registrarse</button>
+                <div id="regMessage" class="message"></div>
+            </form>
+        </div>
+
+        <!-- Login -->
+        <div class="form-card" id="loginCard">
+            <h2>🔐 Login</h2>
+            <form id="loginForm">
+                <div class="input-group">
+                    <label>👤 Nombre de usuario</label>
+                    <input type="text" id="loginNombre" required placeholder="Ingresa tu usuario">
+                </div>
+                <div class="input-group">
+                    <label>🔒 Contraseña</label>
+                    <input type="password" id="loginPassword" required placeholder="Ingresa tu contraseña">
+                </div>
+                <button type="submit">Iniciar Sesión</button>
+                <div id="loginMessage" class="message"></div>
+            </form>
+        </div>
+
+        <!-- Panel de usuario (oculto inicialmente) -->
+        <div class="user-info hidden" id="userPanel">
+            <h2>✅ ¡Bienvenido!</h2>
+            <p id="userName" style="font-size: 18px; margin: 20px 0; color: #555;"></p>
+            <button class="logout-btn" id="logoutBtn">Cerrar Sesión</button>
+        </div>
+    </div>
+
+    <!-- Cargar Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+        // ==================== CONFIGURACIÓN ====================
+        // REEMPLAZA ESTOS VALORES CON LOS TUYOS DE SUPABASE
+        const SUPABASE_URL = 'https://tusitio.supabase.co';  // 👈 REEMPLAZAR
+        const SUPABASE_ANON_KEY = 'tu-anon-key-aqui';        // 👈 REEMPLAZAR
+        
+        // Inicializar Supabase
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        // ==================== FUNCIONES ====================
+        
+        function showMessage(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `message ${type}`;
+            setTimeout(() => {
+                if (element) {
+                    element.textContent = '';
+                    element.className = 'message';
+                }
+            }, 3000);
+        }
+        
+        async function registrarUsuario(nombre, password) {
+            if (password.length < 6) {
+                showMessage('regMessage', 'La contraseña debe tener al menos 6 caracteres', 'error');
+                return false;
+            }
+            
+            try {
+                // Verificar si el usuario ya existe
+                const { data: existingUser, error: checkError } = await supabase
+                    .from('usuarios')
+                    .select('nombre')
+                    .eq('nombre', nombre)
+                    .single();
+                
+                if (existingUser) {
+                    showMessage('regMessage', '❌ El nombre de usuario ya existe', 'error');
+                    return false;
+                }
+                
+                // Registrar nuevo usuario
+                const { data, error } = await supabase
+                    .from('usuarios')
+                    .insert([
+                        { nombre: nombre, password: password }
+                    ])
+                    .select();
+                
+                if (error) throw error;
+                
+                showMessage('regMessage', '✅ ¡Registro exitoso! Ahora puedes iniciar sesión', 'success');
+                document.getElementById('regNombre').value = '';
+                document.getElementById('regPassword').value = '';
+                return true;
+                
+            } catch (error) {
+                console.error('Error en registro:', error);
+                showMessage('regMessage', '❌ Error al registrar: ' + error.message, 'error');
+                return false;
+            }
+        }
+        
+        async function iniciarSesion(nombre, password) {
+            try {
+                // Buscar usuario por nombre y contraseña
+                const { data, error } = await supabase
+                    .from('usuarios')
+                    .select('id, nombre')
+                    .eq('nombre', nombre)
+                    .eq('password', password)
+                    .single();
+                
+                if (error) {
+                    if (error.code === 'PGRST116') {
+                        showMessage('loginMessage', '❌ Usuario o contraseña incorrectos', 'error');
+                    } else {
+                        throw error;
+                    }
+                    return false;
+                }
+                
+                if (data) {
+                    // Guardar sesión en localStorage
+                    localStorage.setItem('user', JSON.stringify({
+                        id: data.id,
+                        nombre: data.nombre
+                    }));
+                    
+                    showMessage('loginMessage', '✅ ¡Login exitoso!', 'success');
+                    mostrarPanelUsuario(data.nombre);
+                    return true;
+                }
+                
+            } catch (error) {
+                console.error('Error en login:', error);
+                showMessage('loginMessage', '❌ Error al iniciar sesión', 'error');
+                return false;
+            }
+        }
+        
+        function mostrarPanelUsuario(nombre) {
+            document.getElementById('registroCard').classList.add('hidden');
+            document.getElementById('loginCard').classList.add('hidden');
+            document.getElementById('userPanel').classList.remove('hidden');
+            document.getElementById('userName').textContent = `Hola ${nombre} 👋`;
+        }
+        
+        function mostrarFormularios() {
+            document.getElementById('registroCard').classList.remove('hidden');
+            document.getElementById('loginCard').classList.remove('hidden');
+            document.getElementById('userPanel').classList.add('hidden');
+        }
+        
+        function cerrarSesion() {
+            localStorage.removeItem('user');
+            mostrarFormularios();
+            // Limpiar mensajes
+            document.getElementById('regMessage').textContent = '';
+            document.getElementById('loginMessage').textContent = '';
+            // Limpiar inputs
+            document.getElementById('loginNombre').value = '';
+            document.getElementById('loginPassword').value = '';
+        }
+        
+        function verificarSesionActiva() {
+            const user = localStorage.getItem('user');
+            if (user) {
+                const userData = JSON.parse(user);
+                mostrarPanelUsuario(userData.nombre);
+            }
+        }
+        
+        // ==================== EVENT LISTENERS ====================
+        
+        document.getElementById('registroForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nombre = document.getElementById('regNombre').value.trim();
+            const password = document.getElementById('regPassword').value;
+            
+            if (!nombre || !password) {
+                showMessage('regMessage', 'Por favor completa todos los campos', 'error');
+                return;
+            }
+            
+            await registrarUsuario(nombre, password);
+        });
+        
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nombre = document.getElementById('loginNombre').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!nombre || !password) {
+                showMessage('loginMessage', 'Por favor completa todos los campos', 'error');
+                return;
+            }
+            
+            await iniciarSesion(nombre, password);
+        });
+        
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            cerrarSesion();
+        });
+        
+        // Verificar si ya hay una sesión activa
+        verificarSesionActiva();
+        
+        console.log('Aplicación lista - Conectada a Supabase');
+    </script>
+</body>
+</html>
